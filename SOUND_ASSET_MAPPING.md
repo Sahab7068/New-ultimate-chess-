@@ -1,4 +1,4 @@
-# Sound Asset Mapping — Ultimate 3D Chess World
+# Sound Asset Mapping — Ultimate Funny 3D Chess World
 
 All **14 user-supplied audio files** have been copied directly into `app/src/main/assets/audio/` and wired inside `com.example.chess.audio.SoundManager` without substituting any generated or copyrighted audio.
 

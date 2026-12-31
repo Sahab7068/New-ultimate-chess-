@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -119,7 +117,7 @@ fun SplashScreen(
     ) {
         AsyncImage(
             model = R.drawable.img_home_hero,
-            contentDescription = "Ultimate 3D Chess World loading background",
+            contentDescription = "Ultimate Funny 3D Chess World loading background",
             placeholder = previewPainter,
             error = previewPainter,
             contentScale = ContentScale.Crop,
@@ -154,27 +152,25 @@ fun SplashScreen(
 
             Surface(
                 shape = CircleShape,
-                color = Color(0xCC0A1B2E),
-                border = BorderStroke(2.5.dp, RoyalGold.copy(alpha = glowAlpha)),
-                shadowElevation = 16.dp,
+                color = Color(0xFF1C2747),
+                border = BorderStroke(3.dp, RoyalGold.copy(alpha = glowAlpha)),
+                shadowElevation = 18.dp,
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(124.dp)
                     .scale(crestScale)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.EmojiEvents,
-                        contentDescription = "Ultimate 3D Chess World Crest",
-                        tint = RoyalGold,
-                        modifier = Modifier.size(56.dp)
-                    )
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.img_launcher_art),
+                    contentDescription = "Ultimate Funny 3D Chess World Crest",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
             }
 
             Spacer(modifier = Modifier.height(22.dp))
 
             Text(
-                text = if (hi) "अल्टीमेट 3D शतरंज वर्ल्ड" else "Ultimate 3D Chess World",
+                text = if (hi) "अल्टीमेट फनी 3D शतरंज वर्ल्ड" else "Ultimate Funny 3D Chess World",
                 style = MaterialTheme.typography.headlineLarge,
                 color = RoyalGold,
                 textAlign = TextAlign.Center,
