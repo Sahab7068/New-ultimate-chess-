@@ -33,7 +33,7 @@ class MultiplayerManager(private val context: Context) {
 
     fun shareInvite(invite: RoomInvite) {
         val text = buildString {
-            appendLine("Join my Ultimate Funny 3D Chess World match!")
+            appendLine("Join my Funny Chess 3D World match!")
             appendLine("Mode: ${invite.modeLabel}")
             appendLine("Room Code: ${invite.roomCode}")
             appendLine("Host: ${invite.hostName}")

@@ -178,7 +178,7 @@ fun PrivacyAboutScreen(settings: GameSettings, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard("Ultimate Funny 3D Chess World (v1.0)") {
+            SectionCard("Funny Chess 3D World (v1.0)") {
                 Text("Package: com.funnychesspuzzle.app", color = HoloCyan, style = MaterialTheme.typography.labelSmall)
                 Text("All core gameplay, chess AI, academy lessons, puzzles, match history, and supplied audio SFX work 100% offline with zero login required.")
             }

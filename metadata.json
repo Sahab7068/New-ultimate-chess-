@@ -1,5 +1,5 @@
 {
-  "name": "Ultimate Funny 3D Chess World",
+  "name": "Funny Chess 3D World",
   "description": "Realistic 3D holographic humanoid chess game with medieval courtyard battlefield, complete rules engine, 8-level AI, academy, puzzles, bilingual Hindi/English voice guidance, custom audio SFX, and AdMob integration.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

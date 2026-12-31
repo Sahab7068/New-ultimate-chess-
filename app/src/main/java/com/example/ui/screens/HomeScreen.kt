@@ -231,7 +231,7 @@ fun HomeScreen(
                     ) {
                         AsyncImage(
                             model = R.drawable.img_home_hero,
-                            contentDescription = "Ultimate Funny 3D Chess World Battlefield",
+                            contentDescription = "Funny Chess 3D World Battlefield",
                             placeholder = previewPainter,
                             error = previewPainter,
                             contentScale = ContentScale.Crop,
@@ -272,7 +272,7 @@ fun HomeScreen(
                                 Spacer(Modifier.height(6.dp))
                             }
                             Text(
-                                text = if (hi) "अल्टीमेट फनी 3D शतरंज वर्ल्ड" else "Ultimate Funny 3D Chess World",
+                                text = if (hi) "फनी चेस 3D वर्ल्ड" else "Funny Chess 3D World",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Color.White,
                                 maxLines = 1,

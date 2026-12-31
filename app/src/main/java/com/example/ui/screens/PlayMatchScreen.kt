@@ -154,50 +154,18 @@ fun PlayMatchScreen(
     val lastMove = match.moves.lastOrNull()?.move
     val evalFraction = ((match.evalCentipawns.coerceIn(-800, 800) + 800f) / 1600f).coerceIn(0.05f, 0.95f)
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF161310))) {
-        // Full-screen 3D Chessboard over natural fantasy stone/wood/grass battlefield
-        ChessBoard3D(
-            boardState = match.boardState,
-            theme = theme,
-            camera = camera,
-            selectedSquare = match.selectedSquare,
-            legalMovesForSelected = match.legalMovesForSelected,
-            lastMoveFrom = lastMove?.from,
-            lastMoveTo = lastMove?.to,
-            hintFrom = match.hintMove?.from,
-            hintTo = match.hintMove?.to,
-            checkedKingSquare = checkedKingSq,
-            activeMoveAnim = match.lastMoveAnim,
-            pieceStyle = settings.pieceStyle,
-            graphicsQuality = settings.graphicsQuality,
-            showLegalMoves = settings.showLegalMoves,
-            showCoordinates = settings.showCoordinates,
-            batterySaver = settings.batterySavingMode,
-            animationSpeed = settings.animationSpeed,
-            cameraSensitivity = settings.cameraSensitivity,
-            victorySide = victorySide,
-            interactiveEnabled = !match.status.isGameOver && !match.isPaused && !match.isAiThinking,
-            kidsMode = settings.kidsMode,
-            onSquareTapped = onSquareTapped,
-            onDragMoveAttempt = onDragMoveAttempt,
-            onCaptureTargetHovered = onCaptureTargetHovered,
-            onCaptureTargetEscaped = onCaptureTargetEscaped,
-            onCameraDelta = onCameraDelta,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Compact translucent dark floating Top HUD (keeps full-screen board unobstructed)
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFF161310))) {
+        // Compact Top HUD with BOTH player timers so zero bottom height is wasted
         Column(
             modifier = Modifier
-                .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Surface(
-                color = Color(0xA60E0C0A),
-                shape = RoundedCornerShape(14.dp),
+                color = Color(0xC20E0C0A),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -208,35 +176,35 @@ fun PlayMatchScreen(
                     IconButton(onClick = onBack, modifier = Modifier.testTag("match_back_btn")) {
                         Icon(Icons.Rounded.Home, contentDescription = "Home Menu", tint = Color.White)
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .background(if (match.boardState.turn == ColorSide.BLACK) CrimsonEmber else Color.Gray, CircleShape)
-                    )
-                    Spacer(Modifier.width(6.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .background(if (match.boardState.turn == ColorSide.BLACK) CrimsonEmber else Color.Gray, CircleShape)
+                            )
+                            Spacer(Modifier.width(4.dp))
                             Text(
                                 match.blackName,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             if (match.mode.usesAi) {
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Surface(
                                     color = RoyalGold.copy(alpha = 0.22f),
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(6.dp),
                                     border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.6f)),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(6.dp))
                                         .clickable { showLevelPicker = true }
                                         .testTag("match_level_picker_btn")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
@@ -250,20 +218,29 @@ fun PlayMatchScreen(
                                             Icons.Rounded.ArrowDropDown,
                                             contentDescription = "Change Level",
                                             tint = RoyalGold,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                     }
                                 }
                             }
                         }
-                        if (match.isAiThinking && match.boardState.turn == ColorSide.BLACK) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(11.dp), strokeWidth = 2.dp, color = RoyalGold)
-                                Spacer(Modifier.width(5.dp))
-                                Text(if (hi) "AI सोच रहा है..." else "AI thinking...", style = MaterialTheme.typography.labelSmall, color = RoyalGold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (match.isAiThinking && match.boardState.turn == ColorSide.BLACK) {
+                                CircularProgressIndicator(modifier = Modifier.size(10.dp), strokeWidth = 1.8.dp, color = RoyalGold)
+                                Text(if (hi) "AI..." else "Thinking...", style = MaterialTheme.typography.labelSmall, color = RoyalGold)
+                            } else if (match.status == GameStatus.CHECK) {
+                                Text(if (hi) "चेक!" else "CHECK!", style = MaterialTheme.typography.labelSmall, color = CrimsonEmber, fontWeight = FontWeight.Bold)
+                            } else {
+                                Text(
+                                    if (match.boardState.turn == ColorSide.WHITE) (if (hi) "आपकी बारी" else "Your Turn")
+                                    else (if (hi) "AI बारी" else "AI Turn"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (match.boardState.turn == ColorSide.WHITE) HoloCyan else CrimsonEmber
+                                )
                             }
-                        } else if (match.status == GameStatus.CHECK) {
-                            Text(if (hi) "चेक!" else "CHECK!", style = MaterialTheme.typography.labelSmall, color = CrimsonEmber)
                         }
                     }
                     ClockPill(
@@ -272,16 +249,6 @@ fun PlayMatchScreen(
                         isActive = match.boardState.turn == ColorSide.BLACK && !match.status.isGameOver,
                         accent = CrimsonEmber
                     )
-                    IconButton(
-                        onClick = { showCameraControls = !showCameraControls },
-                        modifier = Modifier.testTag("match_camera_toggle_btn")
-                    ) {
-                        Icon(
-                            Icons.Rounded.ViewInAr,
-                            contentDescription = "Camera Controls",
-                            tint = if (showCameraControls) RoyalGold else Color.White.copy(alpha = 0.85f)
-                        )
-                    }
                     IconButton(onClick = onToggleSound, modifier = Modifier.testTag("match_sound_btn")) {
                         Icon(
                             if (settings.soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
@@ -302,13 +269,49 @@ fun PlayMatchScreen(
             ) {
                 Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(evalFraction).background(HoloCyan))
             }
+        }
 
-            // Expandable floating Camera Controls Row (collapsed by default for max board view)
+        // Giant Full-Area Chessboard filling 100% of the space from Top HUD to Bottom Toolbar!
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            ChessBoard3D(
+                boardState = match.boardState,
+                theme = theme,
+                camera = camera,
+                selectedSquare = match.selectedSquare,
+                legalMovesForSelected = match.legalMovesForSelected,
+                lastMoveFrom = lastMove?.from,
+                lastMoveTo = lastMove?.to,
+                hintFrom = match.hintMove?.from,
+                hintTo = match.hintMove?.to,
+                checkedKingSquare = checkedKingSq,
+                activeMoveAnim = match.lastMoveAnim,
+                pieceStyle = settings.pieceStyle,
+                graphicsQuality = settings.graphicsQuality,
+                showLegalMoves = settings.showLegalMoves,
+                showCoordinates = settings.showCoordinates,
+                batterySaver = settings.batterySavingMode,
+                animationSpeed = settings.animationSpeed,
+                cameraSensitivity = settings.cameraSensitivity,
+                victorySide = victorySide,
+                interactiveEnabled = !match.status.isGameOver && !match.isPaused && !match.isAiThinking,
+                kidsMode = settings.kidsMode,
+                fillFullBoardRect = true,
+                onSquareTapped = onSquareTapped,
+                onDragMoveAttempt = onDragMoveAttempt,
+                onCaptureTargetHovered = onCaptureTargetHovered,
+                onCaptureTargetEscaped = onCaptureTargetEscaped,
+                onCameraDelta = onCameraDelta,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Expandable floating Camera Controls Row (collapsed by default)
             if (showCameraControls) {
                 Row(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -318,110 +321,114 @@ fun PlayMatchScreen(
                     LabeledCameraChip(Icons.Rounded.CenterFocusStrong, if (hi) "रीसेट" else "Reset", tint = RoyalGold) { onResetCamera() }
                 }
             }
-        }
 
-        // Compact translucent dark floating Bottom HUD
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (!showCameraControls && match.moves.isNotEmpty()) {
-                Surface(color = Color(0x9E0E0C0A), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        match.moves.forEachIndexed { idx, rec ->
-                            val prefix = if (idx % 2 == 0) "${idx / 2 + 1}." else ""
-                            Text(
-                                "$prefix${rec.san}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (idx == match.moves.lastIndex) RoyalGold else Color(0xFFE6DDD0)
-                            )
+            if (match.isPaused) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xAA040A12)), contentAlignment = Alignment.Center) {
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+                        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (hi) "खेल रुका हुआ है" else "Match Paused", style = MaterialTheme.typography.headlineMedium, color = RoyalGold)
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = onTogglePause, colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = MidnightAbyss)) {
+                                Text(if (hi) "खेल जारी रखें" else "Resume Match", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
+        }
 
-            Surface(
-                color = Color(0xA60E0C0A),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                modifier = Modifier.fillMaxWidth()
+        // Restored Royal Champion player banner card for balanced board sizing & clean bottom framing
+        Surface(
+            color = Color(0xC20E0C0A),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(
+                1.dp,
+                if (match.boardState.turn == ColorSide.WHITE && !match.status.isGameOver)
+                    HoloCyan.copy(alpha = 0.55f)
+                else
+                    Color.White.copy(alpha = 0.14f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .testTag("match_player_banner")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(9.dp).background(if (match.boardState.turn == ColorSide.WHITE) HoloCyan else Color.Gray, CircleShape))
-                    Spacer(Modifier.width(7.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(match.whiteName, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            if (match.boardState.turn == ColorSide.WHITE) {
-                                if (hi) "आपकी बारी • टैप या ड्रैग करें" else "Your Turn • Tap or Drag"
-                            } else {
-                                if (hi) "काली/लाल टीम की बारी" else "Opponent Turn"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFD5CCC0),
-                            maxLines = 1
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .background(
+                            if (match.boardState.turn == ColorSide.WHITE && !match.status.isGameOver) HoloCyan else Color.Gray,
+                            CircleShape
                         )
-                    }
-                    ClockPill(
-                        seconds = match.whiteTimeSec,
-                        isUnlimited = match.isUnlimitedTime,
-                        isActive = match.boardState.turn == ColorSide.WHITE && !match.status.isGameOver,
-                        accent = HoloCyan
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = match.whiteName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = when {
+                            match.status == GameStatus.CHECK && match.boardState.turn == ColorSide.WHITE ->
+                                if (hi) "चेक! राजा बचाएँ" else "CHECK! Protect your King"
+                            match.boardState.turn == ColorSide.WHITE ->
+                                if (hi) "आपकी बारी" else "Your Turn"
+                            else ->
+                                if (hi) "प्रतिद्वंद्वी की बारी" else "Waiting for opponent"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (match.boardState.turn == ColorSide.WHITE) HoloCyan else Color.LightGray,
+                        maxLines = 1
                     )
                 }
-            }
-
-            // Compact translucent dark Action Toolbar
-            Surface(
-                color = Color(0xB80D0B09),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.30f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (match.mode.allowsUndo) {
-                        LabeledActionBtn(Icons.AutoMirrored.Rounded.Undo, if (hi) "वापस" else "Undo", if (match.moves.isNotEmpty()) Color.White else Color.Gray, match.moves.isNotEmpty(), "match_undo_btn", onUndo)
-                    }
-                    LabeledActionBtn(Icons.Rounded.Lightbulb, if (hi) "संकेत" else "Hint", RoyalGold, true, "match_hint_btn", onHint)
-                    LabeledActionBtn(Icons.Rounded.ViewInAr, if (hi) "कैमरा" else "Camera", if (showCameraControls) RoyalGold else Color.White, true, "match_camera_toolbar_btn") { showCameraControls = !showCameraControls }
-                    if (match.mode.usesAi) {
-                        LabeledActionBtn(Icons.Rounded.Tune, if (hi) "लेवल" else "Level", RoyalGold, true, "match_level_toolbar_btn") { showLevelPicker = true }
-                    }
-                    LabeledActionBtn(if (match.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (match.isPaused) (if (hi) "जारी" else "Play") else (if (hi) "रुकें" else "Pause"), Color.White, true, "match_pause_btn", onTogglePause)
-                    LabeledActionBtn(Icons.Rounded.Refresh, if (hi) "रीस्टार्ट" else "Restart", Color(0xFFE6DDD0), true, "match_restart_btn") { showRestartConfirm = true }
-                    LabeledActionBtn(Icons.Rounded.Analytics, if (hi) "जाँच" else "Stats", Color(0xFFE6DDD0), true, "match_analyze_btn", onAnalyze)
-                    LabeledActionBtn(Icons.Rounded.Handshake, if (hi) "ड्रॉ" else "Draw", Color.White, true, "match_draw_btn", onOfferDraw)
-                    LabeledActionBtn(Icons.Rounded.Share, if (hi) "शेयर" else "PGN", Color.White, true, "match_share_btn", onSharePgn)
-                    LabeledActionBtn(Icons.Rounded.Flag, if (hi) "हार" else "Resign", CrimsonEmber, true, "match_resign_btn") { showResignConfirm = true }
-                }
+                ClockPill(
+                    seconds = match.whiteTimeSec,
+                    isUnlimited = match.isUnlimitedTime,
+                    isActive = match.boardState.turn == ColorSide.WHITE && !match.status.isGameOver,
+                    accent = HoloCyan
+                )
             }
         }
 
-        if (match.isPaused) {
-            Box(modifier = Modifier.fillMaxSize().background(Color(0xAA040A12)), contentAlignment = Alignment.Center) {
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                    Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (hi) "खेल रुका हुआ है" else "Match Paused", style = MaterialTheme.typography.headlineMedium, color = RoyalGold)
-                        Spacer(Modifier.height(16.dp))
-                        Button(onClick = onTogglePause, colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = MidnightAbyss)) {
-                            Text(if (hi) "खेल जारी रखें" else "Resume Match", fontWeight = FontWeight.Bold)
-                        }
-                    }
+        // Compact translucent dark Action Toolbar
+        Surface(
+            color = Color(0xCC0D0B09),
+            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+            border = BorderStroke(1.dp, RoyalGold.copy(alpha = 0.28f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (match.mode.allowsUndo) {
+                    LabeledActionBtn(Icons.AutoMirrored.Rounded.Undo, if (hi) "वापस" else "Undo", if (match.moves.isNotEmpty()) Color.White else Color.Gray, match.moves.isNotEmpty(), "match_undo_btn", onUndo)
                 }
+                LabeledActionBtn(Icons.Rounded.Lightbulb, if (hi) "संकेत" else "Hint", RoyalGold, true, "match_hint_btn", onHint)
+                LabeledActionBtn(Icons.Rounded.ViewInAr, if (hi) "कैमरा" else "Camera", if (showCameraControls) RoyalGold else Color.White, true, "match_camera_toolbar_btn") { showCameraControls = !showCameraControls }
+                if (match.mode.usesAi) {
+                    LabeledActionBtn(Icons.Rounded.Tune, if (hi) "लेवल" else "Level", RoyalGold, true, "match_level_toolbar_btn") { showLevelPicker = true }
+                }
+                LabeledActionBtn(if (match.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (match.isPaused) (if (hi) "जारी" else "Play") else (if (hi) "रुकें" else "Pause"), Color.White, true, "match_pause_btn", onTogglePause)
+                LabeledActionBtn(Icons.Rounded.Refresh, if (hi) "रीस्टार्ट" else "Restart", Color(0xFFE6DDD0), true, "match_restart_btn") { showRestartConfirm = true }
+                LabeledActionBtn(Icons.Rounded.Analytics, if (hi) "जाँच" else "Stats", Color(0xFFE6DDD0), true, "match_analyze_btn", onAnalyze)
+                LabeledActionBtn(Icons.Rounded.Handshake, if (hi) "ड्रॉ" else "Draw", Color.White, true, "match_draw_btn", onOfferDraw)
+                LabeledActionBtn(Icons.Rounded.Share, if (hi) "शेयर" else "PGN", Color.White, true, "match_share_btn", onSharePgn)
+                LabeledActionBtn(Icons.Rounded.Flag, if (hi) "हार" else "Resign", CrimsonEmber, true, "match_resign_btn") { showResignConfirm = true }
             }
         }
     }

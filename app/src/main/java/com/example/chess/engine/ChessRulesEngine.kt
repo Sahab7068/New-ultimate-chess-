@@ -476,12 +476,12 @@ object ChessRulesEngine {
         whiteName: String = "White",
         blackName: String = "Black",
         result: String = "*",
-        event: String = "Ultimate Funny 3D Chess World Match",
+        event: String = "Funny Chess 3D World Match",
         startFen: String = STARTING_FEN
     ): String {
         val sb = StringBuilder()
         sb.appendLine("[Event \"$event\"]")
-        sb.appendLine("[Site \"Ultimate Funny 3D Chess World\"]")
+        sb.appendLine("[Site \"Funny Chess 3D World\"]")
         sb.appendLine("[White \"$whiteName\"]")
         sb.appendLine("[Black \"$blackName\"]")
         sb.appendLine("[Result \"$result\"]")

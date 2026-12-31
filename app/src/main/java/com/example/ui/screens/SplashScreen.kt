@@ -117,7 +117,7 @@ fun SplashScreen(
     ) {
         AsyncImage(
             model = R.drawable.img_home_hero,
-            contentDescription = "Ultimate Funny 3D Chess World loading background",
+            contentDescription = "Funny Chess 3D World loading background",
             placeholder = previewPainter,
             error = previewPainter,
             contentScale = ContentScale.Crop,
@@ -161,7 +161,7 @@ fun SplashScreen(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_launcher_art),
-                    contentDescription = "Ultimate Funny 3D Chess World Crest",
+                    contentDescription = "Funny Chess 3D World Crest",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().clip(CircleShape)
                 )
@@ -170,7 +170,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(22.dp))
 
             Text(
-                text = if (hi) "अल्टीमेट फनी 3D शतरंज वर्ल्ड" else "Ultimate Funny 3D Chess World",
+                text = if (hi) "फनी चेस 3D वर्ल्ड" else "Funny Chess 3D World",
                 style = MaterialTheme.typography.headlineLarge,
                 color = RoyalGold,
                 textAlign = TextAlign.Center,

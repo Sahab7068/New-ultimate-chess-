@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Ultimate Funny 3D Chess World"
+rootProject.name = "Funny Chess 3D World"
 
 include(":app")

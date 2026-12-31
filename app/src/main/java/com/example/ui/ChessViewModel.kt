@@ -570,12 +570,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
         }
 
         val cryResult = if (isCapture) {
-            container.soundManager.playNextCaptureCry(
-                forceRestart = true,
-                advance = true,
-                attackerType = movingPiece.type,
-                victimType = victimPiece?.type
-            ) {
+            val onCryDone: () -> Unit = {
                 viewModelScope.launch {
                     triggerImpactEffects()
                     if (nextStatus.isGameOver && _match.value.lastMoveAnim?.id == animId) {
@@ -583,6 +578,21 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                         finishMatchWithStatus(nextStatus)
                     }
                 }
+            }
+            val mantriResult = container.soundManager.playMantriCaptureMaybe(
+                attackerType = movingPiece.type,
+                onComplete = onCryDone
+            )
+            if (mantriResult.started) {
+                mantriResult
+            } else {
+                container.soundManager.playNextCaptureCry(
+                    forceRestart = true,
+                    advance = true,
+                    attackerType = movingPiece.type,
+                    victimType = victimPiece?.type,
+                    onComplete = onCryDone
+                )
             }
         } else SoundManager.CaptureCryResult(false, 1550L)
 
@@ -613,6 +623,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
             }
             !isCapture && nextStatus == GameStatus.CHECK -> {
                 container.soundManager.playCaptureForPiece(null, isCheck = true, isCheckmate = false)
+                container.soundManager.playCheckReaction()
                 container.soundManager.vibrate(65L, heavy = true)
                 container.voiceManager.speakProtectKing()
             }
@@ -630,6 +641,12 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                 if (!container.soundManager.playNextMoveReaction()) {
                     container.soundManager.play(SoundEvent.CASTLE_MOVE)
                 }
+            }
+            movingPiece.type == PieceType.QUEEN && !isCapture -> {
+                if (!container.soundManager.playQueenMoveReaction()) {
+                    container.soundManager.play(SoundEvent.QUEEN_MOVE)
+                }
+                container.soundManager.vibrate(20L)
             }
             movingPiece.type == PieceType.KNIGHT && !isCapture -> {
                 if (!container.soundManager.playNextMoveReaction()) {

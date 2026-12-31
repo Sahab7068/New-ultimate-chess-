@@ -88,6 +88,8 @@ class SoundManager(private val context: Context) {
     private var lastEscapePlayTimeMs: Long = 0L
     private var captureCryIndex: Int = 0
     private var moveReactionIndex: Int = 0
+    private var queenMoveIndex: Int = 0
+    private var mantriCaptureCount: Int = 0
     private val mainHandler = Handler(Looper.getMainLooper())
     private var stopCryRunnable: Runnable? = null
     private var stopMoveMemeRunnable: Runnable? = null
@@ -95,9 +97,12 @@ class SoundManager(private val context: Context) {
 
     private val captureChargePool = listOf(
         MemeClip("sfx_ammi_bacha_le.mp3", 6500L, kidsSafe = true),
+        MemeClip("sfx_koun_hai_re.mp3", 1750L, kidsSafe = true),
         MemeClip("sfx_beta_rok_re.mp3", 6000L, kidsSafe = false),
         MemeClip("sfx_original_fah.mp3", 1970L, kidsSafe = true),
+        MemeClip("sfx_baby_laughing.mp3", 4500L, kidsSafe = true),
         MemeClip("sfx_gan_fat_gaya.mp3", 2250L, kidsSafe = false),
+        MemeClip("sfx_saluke_gadbad.mp3", 2620L, kidsSafe = true),
         MemeClip("sfx_maa_tari.mp3", 5800L, kidsSafe = false),
         MemeClip("sfx_raja_gujjar.mp3", 6000L, kidsSafe = false),
         MemeClip("sfx_matlab_alag_level.mp3", 1960L, kidsSafe = true),
@@ -106,10 +111,22 @@ class SoundManager(private val context: Context) {
 
     private val moveReactionPool = listOf(
         MemeClip("sfx_are_baap_re.mp3", 1750L, kidsSafe = true),
+        MemeClip("sfx_koun_hai_re.mp3", 1750L, kidsSafe = true),
         MemeClip("sfx_original_fah.mp3", 1970L, kidsSafe = true),
         null, // keeps the classic piece move sound in the rotation for variety
+        MemeClip("sfx_baby_laughing.mp3", 3200L, kidsSafe = true),
+        MemeClip("sfx_saluke_gadbad.mp3", 2620L, kidsSafe = true),
         MemeClip("sfx_matlab_alag_level.mp3", 1960L, kidsSafe = true)
     )
+
+    private val queenMovePool = listOf(
+        MemeClip("sfx_accha_ji.mp3", 2850L, kidsSafe = true),
+        MemeClip("sfx_ah_short.mp3", 650L, kidsSafe = false),
+        MemeClip("sfx_anime_ahh.mp3", 880L, kidsSafe = false)
+    )
+
+    private val mantriCaptureClip = MemeClip("sfx_tu_to_gaya_bete.mp3", 5850L, kidsSafe = true)
+    private val checkReactionClip = MemeClip("sfx_saluke_gadbad.mp3", 2620L, kidsSafe = true)
 
     companion object {
         const val AMMI_CRY_DURATION_MS = 6500L
@@ -286,6 +303,43 @@ class SoundManager(private val context: Context) {
         if (advance) captureCryIndex = (captureCryIndex + 1) % playable.size
         lastCryPlayTimeMs = now
 
+        return playCaptureCryClip(clip, onComplete)
+    }
+
+    /**
+     * Plays 'tu to gaya bete' occasionally (every 2nd Mantri = Queen/Bishop capture)
+     * before slashing the captured piece. Returns started=false on off-turns so caller
+     * falls through to [playNextCaptureCry].
+     */
+    fun playMantriCaptureMaybe(
+        attackerType: PieceType?,
+        onComplete: (() -> Unit)? = null
+    ): CaptureCryResult {
+        if (!soundEnabled || isPaused) return CaptureCryResult(false, 0L)
+        if (attackerType != PieceType.QUEEN && attackerType != PieceType.BISHOP) {
+            return CaptureCryResult(false, 0L)
+        }
+        mantriCaptureCount++
+        if (mantriCaptureCount % 2 != 0) {
+            return CaptureCryResult(false, 0L)
+        }
+        val available = try {
+            context.assets.list("audio")?.toSet() ?: emptySet()
+        } catch (_: IOException) {
+            emptySet()
+        }
+        if (mantriCaptureClip.fileName !in available) {
+            missingFiles.add(mantriCaptureClip.fileName)
+            return CaptureCryResult(false, 0L)
+        }
+        lastCryPlayTimeMs = System.currentTimeMillis()
+        return playCaptureCryClip(mantriCaptureClip, onComplete)
+    }
+
+    private fun playCaptureCryClip(
+        clip: MemeClip,
+        onComplete: (() -> Unit)?
+    ): CaptureCryResult {
         stopMoveMeme()
         stopEscapeSound()
         stopCaptureCry()
@@ -333,30 +387,57 @@ class SoundManager(private val context: Context) {
     }
 
     /**
-     * Rotates through short reaction clips ('Are baap re', 'FAAAH', classic move,
-     * 'Alag hi level') on normal piece moves so moves stay varied and lively.
+     * Rotates through short reaction clips ('Are baap re', 'Koun hai re', 'FAAAH',
+     * classic move, 'Baby laughing', 'Saluke gadbad', 'Alag hi level') on normal moves.
      */
     fun playNextMoveReaction(): Boolean {
         if (!soundEnabled || isPaused) return false
         val slot = moveReactionPool[moveReactionIndex % moveReactionPool.size]
         moveReactionIndex = (moveReactionIndex + 1) % moveReactionPool.size
         if (slot == null) return false
+        if (kidsMode && !slot.kidsSafe) return false
+        return playOnMovePlayer(slot)
+    }
 
+    /**
+     * Rotates through Queen (Rani) move reaction sounds: 'achha ji', 'ah', 'anime ahh'.
+     * Respects [kidsMode] by keeping only family-safe clips when enabled.
+     */
+    fun playQueenMoveReaction(): Boolean {
+        if (!soundEnabled || isPaused) return false
+        val eligible = queenMovePool.filter { !kidsMode || it.kidsSafe }
+        if (eligible.isEmpty()) return false
+        val clip = eligible[queenMoveIndex % eligible.size]
+        queenMoveIndex = (queenMoveIndex + 1) % eligible.size
+        return playOnMovePlayer(clip)
+    }
+
+    /**
+     * Plays 'nahi nahi saluke yaha kuchh to gadbad hai' on non-capture check alerts.
+     */
+    fun playCheckReaction(): Boolean {
+        if (!soundEnabled || isPaused) return false
+        return playOnMovePlayer(checkReactionClip, allowInterrupt = true)
+    }
+
+    private fun playOnMovePlayer(clip: MemeClip, allowInterrupt: Boolean = false): Boolean {
         val available = try {
             context.assets.list("audio")?.toSet() ?: emptySet()
         } catch (_: IOException) {
             emptySet()
         }
-        if (slot.fileName !in available) {
-            missingFiles.add(slot.fileName)
+        if (clip.fileName !in available) {
+            missingFiles.add(clip.fileName)
             return false
         }
 
         // Don't interrupt an active escape reaction or capture scream; only replace previous move meme
-        if (captureCryPlayer?.isPlaying == true || escapeSoundPlayer?.isPlaying == true) return true
+        if (!allowInterrupt && (captureCryPlayer?.isPlaying == true || escapeSoundPlayer?.isPlaying == true)) {
+            return true
+        }
         stopMoveMeme()
         return try {
-            val afd = context.assets.openFd("audio/${slot.fileName}")
+            val afd = context.assets.openFd("audio/${clip.fileName}")
             val mp = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -379,10 +460,10 @@ class SoundManager(private val context: Context) {
             moveMemePlayer = mp
             val stopper = Runnable { stopMoveMeme() }
             stopMoveMemeRunnable = stopper
-            mainHandler.postDelayed(stopper, slot.maxDurationMs)
+            mainHandler.postDelayed(stopper, clip.maxDurationMs)
             true
         } catch (e: Exception) {
-            Log.w(tag, "Could not play move meme '${slot.fileName}': ${e.message}")
+            Log.w(tag, "Could not play move meme '${clip.fileName}': ${e.message}")
             false
         }
     }

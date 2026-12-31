@@ -96,6 +96,7 @@ fun ChessBoard3D(
     victorySide: ColorSide? = null,
     interactiveEnabled: Boolean = true,
     kidsMode: Boolean = false,
+    fillFullBoardRect: Boolean = false,
     onSquareTapped: (Square) -> Unit,
     onDragMoveAttempt: ((Square, Square) -> Unit)? = null,
     onCaptureTargetHovered: (() -> Unit)? = null,
@@ -380,18 +381,27 @@ fun ChessBoard3D(
     ) {
         val w = size.width
         val h = size.height
-        val (baseUnit, cx, cy) = computeAutoFitProjection(w, h, camera)
-        val projector = BoardProjector3D(cx, cy, baseUnit, camera)
+        val (baseUnit, vUnit, cx, cy) = if (fillFullBoardRect && camera.isTopView) {
+            val halfBoard = 4.44f
+            val cw = (w * 0.97f) / (halfBoard * 2f)
+            val rawCh = (h * 0.96f) / (halfBoard * 2f)
+            val ch = min(rawCh, cw * 1.12f)
+            QuadFit(cw, ch, w * 0.5f, h * 0.5f)
+        } else {
+            val (u, px, py) = computeAutoFitProjection(w, h, camera)
+            QuadFit(u, u, px, py)
+        }
+        val projector = BoardProjector3D(cx, cy, baseUnit, camera, verticalUnitPx = vUnit)
         projectorHolder.value = projector
 
         // 1. Subtle natural atmospheric vignette & theme tint (zero green glass panel!)
         drawFantasyAtmosphereOverlay(theme, clockPhase, graphicsQuality != GraphicsQuality.LOW, camera.isTopView)
 
         // 2. Grounded soft stone contact shadow & carved wood/stone rim under the plinth
-        drawBoardGroundShadowAndRim(projector, theme, camera.isTopView)
+        drawBoardGroundShadowAndRim(projector, theme, camera.isTopView, fillFullBoardRect)
 
         // 3. Depth-sorted raised carved stone plinth walls (fixes 360° orbit overlap!)
-        drawStoneBoardPlinthDepthSorted(projector, theme, camera.isTopView)
+        drawStoneBoardPlinthDepthSorted(projector, theme, camera.isTopView, fillFullBoardRect)
 
         // 4. All 64 marble/stone textured squares + highlights
         for (rank in 7 downTo 0) {
@@ -447,7 +457,7 @@ fun ChessBoard3D(
 
         // 5. Crisp carved A-H & 1-8 coordinates on ALL FOUR stone borders!
         if (showCoordinates) {
-            drawCarvedCoordinatesAllSides(projector, theme, baseUnit * camera.zoom)
+            drawCarvedCoordinatesAllSides(projector, theme, min(baseUnit, vUnit) * camera.zoom, fillFullBoardRect)
         }
 
         // 6. Holographic walking footstep rings trail
@@ -523,17 +533,22 @@ fun ChessBoard3D(
         if (activeMoveAnim != null && activeMoveAnim.isCapture && activeCapVictim != null && moveProgress < cutThreshold) {
             val (vx, vz) = projector.squareWorld(activeMoveAnim.to.file, activeMoveAnim.to.rank)
             val vpt = projector.project(vx, 0f, vz)
-            val sqScale = baseUnit * camera.zoom * vpt.scale
+            val sqScaleX = baseUnit * camera.zoom * vpt.scale
+            val sqScaleY = vUnit * camera.zoom * vpt.scale
             val tremorAmp = if (activeMoveAnim.syncToRealTime && moveProgress > 0.45f) 0.068f else 0.045f
-            val tremorX = sin(clockPhase * 46f) * sqScale * tremorAmp
-            val victimUnit = if (camera.isTopView) sqScale * 0.56f else sqScale
-            val victimFoot = if (camera.isTopView) Offset(vpt.x + tremorX, vpt.y + sqScale * 0.34f) else Offset(vpt.x + tremorX, vpt.y)
+            val tremorX = sin(clockPhase * 46f) * sqScaleX * tremorAmp
+            val victimUnit = if (camera.isTopView) {
+                if (fillFullBoardRect) min(sqScaleX * 1.04f, sqScaleY * 0.58f) else sqScaleX * 0.72f
+            } else sqScaleX
+            val victimFoot = if (camera.isTopView) {
+                Offset(vpt.x + tremorX, vpt.y + sqScaleY * 0.40f)
+            } else Offset(vpt.x + tremorX, vpt.y)
             // Urgent pulsing target ring around victim about to be cut
             drawCircle(
                 Color(0xFFFF2B2B).copy(alpha = 0.68f),
-                sqScale * 0.44f,
+                min(sqScaleX, sqScaleY) * 0.46f,
                 Offset(vpt.x, vpt.y),
-                style = Stroke(width = 4f)
+                style = Stroke(width = 4.5f)
             )
             PieceRenderer3D.drawPiece(
                 scope = this,
@@ -560,16 +575,22 @@ fun ChessBoard3D(
 
         for (item in renderList.sortedBy { projector.project(it.wx, 0f, it.wz).depth }) {
             val pt = projector.project(item.wx, 0f, item.wz)
-            val squareScale = baseUnit * camera.zoom * pt.scale
-            // Enlarge moving pieces smoothly (+30% normal move, +44% when charging to capture!)
+            val sqScaleX = baseUnit * camera.zoom * pt.scale
+            val sqScaleY = vUnit * camera.zoom * pt.scale
+            // Enlarge moving pieces smoothly (+28% normal move, +42% when charging to capture!)
             val swell = if (item.isWalking) sin(moveProgress * PI.toFloat()).coerceIn(0f, 1f) else 0f
             val moveScaleBoost = when {
-                item.isWalking && activeMoveAnim?.isCapture == true -> 1.0f + 0.44f * swell
-                item.isWalking -> 1.0f + 0.30f * swell
+                item.isWalking && activeMoveAnim?.isCapture == true -> 1.0f + 0.42f * swell
+                item.isWalking -> 1.0f + 0.28f * swell
                 else -> 1.0f
             }
-            val pieceUnit = (if (camera.isTopView) squareScale * 0.56f else squareScale) * moveScaleBoost
-            val pieceFoot = if (camera.isTopView) Offset(pt.x, pt.y + squareScale * 0.34f) else Offset(pt.x, pt.y)
+            val basePieceUnit = if (camera.isTopView) {
+                if (fillFullBoardRect) min(sqScaleX * 1.04f, sqScaleY * 0.58f) else sqScaleX * 0.72f
+            } else sqScaleX
+            val pieceUnit = basePieceUnit * moveScaleBoost
+            val pieceFoot = if (camera.isTopView) {
+                Offset(pt.x, pt.y + sqScaleY * 0.40f)
+            } else Offset(pt.x, pt.y)
             PieceRenderer3D.drawPiece(
                 scope = this,
                 type = item.piece.type,
@@ -599,8 +620,10 @@ fun ChessBoard3D(
         if (dFrom != null && dOff != null) {
             val dPiece = boardState[dFrom]
             if (dPiece != null) {
-                val dragUnit = if (camera.isTopView) baseUnit * camera.zoom * 0.78f else baseUnit * camera.zoom * 1.24f
-                val dragFoot = if (camera.isTopView) Offset(dOff.x, dOff.y + dragUnit * 0.45f) else dOff
+                val dragUnit = if (camera.isTopView) {
+                    if (fillFullBoardRect) min(baseUnit * 1.24f, vUnit * 0.68f) * camera.zoom else baseUnit * camera.zoom * 0.90f
+                } else baseUnit * camera.zoom * 1.24f
+                val dragFoot = if (camera.isTopView) Offset(dOff.x, dOff.y + dragUnit * 0.46f) else dOff
                 PieceRenderer3D.drawPiece(
                     scope = this,
                     type = dPiece.type,
@@ -686,6 +709,13 @@ fun ChessBoard3D(
         }
     }
 }
+
+private data class QuadFit(
+    val unitX: Float,
+    val unitY: Float,
+    val cx: Float,
+    val cy: Float
+)
 
 private fun computeAutoFitProjection(
     w: Float,
@@ -790,18 +820,19 @@ private fun DrawScope.drawFantasyAtmosphereOverlay(
 }
 
 private fun DrawScope.drawBoardGroundShadowAndRim(
-    proj: BoardProjector3D, theme: BoardThemeSpec, isTopView: Boolean
+    proj: BoardProjector3D, theme: BoardThemeSpec, isTopView: Boolean, tightBorder: Boolean = false
 ) {
-    // Deep soft ambient drop shadow grounding the stone chessboard directly onto the fantasy courtyard floor
+    val hb = if (tightBorder) 4.46f else 5.12f
     val outerShadow = listOf(
-        proj.project(-5.12f, -0.40f, 5.18f), proj.project(5.18f, -0.40f, 5.18f),
-        proj.project(5.18f, -0.40f, -5.06f), proj.project(-5.12f, -0.40f, -5.06f)
+        proj.project(-hb, -0.40f, hb), proj.project(hb, -0.40f, hb),
+        proj.project(hb, -0.40f, -hb), proj.project(-hb, -0.40f, -hb)
     )
     drawPath(quadPath(outerShadow), Color(0x55000000))
 
+    val innerHb = if (tightBorder) 4.44f else 4.90f
     val innerShadow = listOf(
-        proj.project(-4.90f, -0.39f, 4.96f), proj.project(4.96f, -0.39f, 4.96f),
-        proj.project(4.96f, -0.39f, -4.86f), proj.project(-4.90f, -0.39f, -4.86f)
+        proj.project(-innerHb, -0.39f, innerHb), proj.project(innerHb, -0.39f, innerHb),
+        proj.project(innerHb, -0.39f, -innerHb), proj.project(-innerHb, -0.39f, -innerHb)
     )
     drawPath(quadPath(innerShadow), Color(0x78000000))
 
@@ -817,16 +848,17 @@ private fun DrawScope.drawBoardGroundShadowAndRim(
 }
 
 private fun DrawScope.drawStoneBoardPlinthDepthSorted(
-    proj: BoardProjector3D, theme: BoardThemeSpec, isTopView: Boolean
+    proj: BoardProjector3D, theme: BoardThemeSpec, isTopView: Boolean, tightBorder: Boolean = false
 ) {
+    val fb = if (tightBorder) 4.44f else 4.72f
     val top = listOf(
-        proj.project(-4.72f, 0f, 4.72f), proj.project(4.72f, 0f, 4.72f),
-        proj.project(4.72f, 0f, -4.72f), proj.project(-4.72f, 0f, -4.72f)
+        proj.project(-fb, 0f, fb), proj.project(fb, 0f, fb),
+        proj.project(fb, 0f, -fb), proj.project(-fb, 0f, -fb)
     )
     if (!isTopView) {
         val bottom = listOf(
-            proj.project(-4.72f, -0.38f, 4.72f), proj.project(4.72f, -0.38f, 4.72f),
-            proj.project(4.72f, -0.38f, -4.72f), proj.project(-4.72f, -0.38f, -4.72f)
+            proj.project(-fb, -0.38f, fb), proj.project(fb, -0.38f, fb),
+            proj.project(fb, -0.38f, -fb), proj.project(-fb, -0.38f, -fb)
         )
         // Sort plinth walls back-to-front so 360° orbiting never overlaps incorrectly
         val wallIndices = (0..3).sortedBy { i ->
@@ -849,9 +881,10 @@ private fun DrawScope.drawStoneBoardPlinthDepthSorted(
 }
 
 private fun DrawScope.drawCarvedCoordinatesAllSides(
-    proj: BoardProjector3D, theme: BoardThemeSpec, unitPx: Float
+    proj: BoardProjector3D, theme: BoardThemeSpec, unitPx: Float, tightBorder: Boolean = false
 ) {
-    val textSize = (unitPx * 0.27f).coerceIn(13f, 25f)
+    val coordPos = if (tightBorder) 4.22f else 4.38f
+    val textSize = (unitPx * 0.28f).coerceIn(14f, 26f)
     val paint = Paint().apply {
         color = theme.coordColor.toArgb()
         this.textSize = textSize
@@ -863,15 +896,15 @@ private fun DrawScope.drawCarvedCoordinatesAllSides(
         val nc = canvas.nativeCanvas
         for (file in 0..7) {
             val label = ('A' + file).toString()
-            val front = proj.project(file - 3.5f, 0f, 4.38f)
-            val back = proj.project(file - 3.5f, 0f, -4.38f)
+            val front = proj.project(file - 3.5f, 0f, coordPos)
+            val back = proj.project(file - 3.5f, 0f, -coordPos)
             nc.drawText(label, front.x, front.y + textSize * 0.35f, paint)
             nc.drawText(label, back.x, back.y + textSize * 0.35f, paint)
         }
         for (rank in 0..7) {
             val label = (rank + 1).toString()
-            val left = proj.project(-4.38f, 0f, 3.5f - rank)
-            val right = proj.project(4.38f, 0f, 3.5f - rank)
+            val left = proj.project(-coordPos, 0f, 3.5f - rank)
+            val right = proj.project(coordPos, 0f, 3.5f - rank)
             nc.drawText(label, left.x, left.y + textSize * 0.35f, paint)
             nc.drawText(label, right.x, right.y + textSize * 0.35f, paint)
         }

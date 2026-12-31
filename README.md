@@ -1,4 +1,4 @@
-# Ultimate Funny 3D Chess World
+# Funny Chess 3D World
 
 A full-featured native Android Kotlin & Jetpack Compose chess game featuring a **3D courtyard chessboard** (stone plaza, sunken turquoise moat, carved A–H/1–8 borders, garden hedges), **articulated 3D holographic humanoid warriors** with living walking/leaping animations, **all 14 user-supplied MP3 sound effects**, complete legal chess engine, 8-tier local AI, Chess Academy (17 lessons), 18 verified puzzles, bilingual Hindi/English UI & voice guidance, game analysis, 10 unlockable environments, Room offline storage, and Kids-safe Google Mobile Ads integration.
 

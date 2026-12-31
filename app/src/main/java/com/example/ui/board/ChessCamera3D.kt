@@ -34,7 +34,8 @@ class BoardProjector3D(
     private val centerX: Float,
     private val centerY: Float,
     private val baseUnitPx: Float,
-    val camera: CameraState3D
+    val camera: CameraState3D,
+    val verticalUnitPx: Float = baseUnitPx
 ) {
     private val yawRad = Math.toRadians((camera.yawDegrees + if (camera.flipped) 180f else 0f).toDouble())
     private val pitchRad = Math.toRadians((if (camera.isTopView) 89f else camera.pitchDegrees).toDouble())
@@ -44,6 +45,8 @@ class BoardProjector3D(
     private val sinP = sin(pitchRad).toFloat()
     private val fovDist = 16.5f
     private val scaleBase = baseUnitPx * camera.zoom
+    private val scaleX = baseUnitPx * camera.zoom
+    private val scaleY = verticalUnitPx * camera.zoom
 
     fun project(wx: Float, wy: Float, wz: Float): ProjectedPoint {
         // Rotate around Y axis (yaw)
@@ -51,9 +54,9 @@ class BoardProjector3D(
         val rz = wx * sinY + wz * cosY
 
         if (camera.isTopView) {
-            // Exact straight 1:1 square projection (no cos(89°) collapse!)
-            val sx = centerX + rx * scaleBase
-            val sy = centerY + (rz - wy * 0.45f) * scaleBase
+            // Exact straight projection (supports full-height rectangular filling when verticalUnitPx != baseUnitPx)
+            val sx = centerX + rx * scaleX
+            val sy = centerY + (rz - wy * 0.45f) * scaleY
             return ProjectedPoint(sx, sy, rz, 1.0f)
         }
 
