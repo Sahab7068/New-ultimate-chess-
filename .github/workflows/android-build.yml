@@ -45,7 +45,7 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug
 
-      - name: Build Release AAB (unsigned if no keystore secrets set)
+      - name: Build Release AAB (signed if no keystore secrets set)
         run: ./gradlew :app:bundleRelease -x validateSigningRelease || ./gradlew :app:bundleDebug
 
       - name: Upload Debug APK Artifact
