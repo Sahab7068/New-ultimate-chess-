@@ -214,6 +214,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                 container.soundManager.soundEnabled = s.soundEnabled
                 container.soundManager.musicEnabled = s.musicEnabled
                 container.soundManager.vibrationEnabled = s.vibrationEnabled
+                container.soundManager.kidsMode = s.kidsMode
                 container.soundManager.sfxVolume = s.sfxVolume
                 container.soundManager.updateMusicVolume(s.musicVolume)
                 container.voiceManager.enabled = s.voiceGuidanceEnabled
@@ -442,7 +443,20 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                 if (promoMove != null) {
                     _match.update { it.copy(pendingPromotion = candidates.first()) }
                 } else {
-                    executeMoveOnBoard(candidates.first())
+                    val chosen = candidates.first()
+                    val isChosenCapture = chosen.capturedPiece != null || chosen.isEnPassant
+                    if (!isChosenCapture) {
+                        val movingPiece = st.boardState[selected]
+                        val missedCap = st.legalMovesForSelected.firstOrNull { m ->
+                            val victimType = m.capturedPiece?.type ?: if (m.isEnPassant) PieceType.PAWN else null
+                            victimType != null && victimType != PieceType.KING && victimType != PieceType.QUEEN
+                        }
+                        if (movingPiece != null && missedCap != null) {
+                            val victimType = missedCap.capturedPiece?.type ?: PieceType.PAWN
+                            container.soundManager.playCaptureTargetEscaped(movingPiece.type, victimType)
+                        }
+                    }
+                    executeMoveOnBoard(chosen)
                 }
                 return
             }
@@ -500,7 +514,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
     }
 
     fun onCaptureTargetHovered() {
-        container.soundManager.playAmmiBachaLeCry(forceRestart = false)
+        container.soundManager.playNextCaptureCry(forceRestart = false, advance = false)
     }
 
     fun onCaptureTargetEscaped(attacker: PieceType, victim: PieceType) {
@@ -528,7 +542,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
         val animId = animCounter++
         val speed = settings.value.animationSpeed.coerceIn(0.4f, 2.0f)
 
-        // When capturing, start 'Ammi bacha le re!' and ONLY cut the victim after the scream finishes!
+        // When capturing, rotate through uploaded scream/meme clips and cut ONLY after that clip finishes!
         var cryCompleted = false
         val triggerImpactEffects: () -> Unit = {
             if (!cryCompleted && _match.value.lastMoveAnim?.id == animId) {
@@ -536,6 +550,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                 when {
                     nextStatus == GameStatus.CHECKMATE_WHITE_WINS || nextStatus == GameStatus.CHECKMATE_BLACK_WINS -> {
                         container.soundManager.playCaptureForPiece(victimPiece?.type, isCheck = true, isCheckmate = true)
+                        container.soundManager.playCheckmatePunchline()
                         container.soundManager.vibrate(110L, heavy = true)
                     }
                     nextStatus == GameStatus.CHECK -> {
@@ -554,8 +569,13 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
             }
         }
 
-        val cryStarted = if (isCapture) {
-            container.soundManager.playAmmiBachaLeCry(forceRestart = true) {
+        val cryResult = if (isCapture) {
+            container.soundManager.playNextCaptureCry(
+                forceRestart = true,
+                advance = true,
+                attackerType = movingPiece.type,
+                victimType = victimPiece?.type
+            ) {
                 viewModelScope.launch {
                     triggerImpactEffects()
                     if (nextStatus.isGameOver && _match.value.lastMoveAnim?.id == animId) {
@@ -564,27 +584,31 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                     }
                 }
             }
-        } else false
+        } else SoundManager.CaptureCryResult(false, 1550L)
 
-        val syncRealTime = isCapture && cryStarted
+        val syncRealTime = isCapture && cryResult.started
+        val cryMs = cryResult.durationMs
         val walkDurationMs = when {
-            syncRealTime -> SoundManager.AMMI_CRY_DURATION_MS + 250L
+            syncRealTime -> cryMs + 250L
             isCapture -> (1900f / speed).toLong()
             else -> (1550f / speed).toLong()
         }
         val animDurationSec = if (syncRealTime) {
-            (SoundManager.AMMI_CRY_DURATION_MS / 1000f) + 0.45f
+            (cryMs / 1000f) + 0.45f
         } else if (isCapture) {
             1.90f
         } else {
             1.55f
         }
-        val impactProg = if (syncRealTime) 0.935f else 0.64f
+        val impactProg = if (syncRealTime) {
+            ((cryMs / 1000f) / animDurationSec).coerceIn(0.64f, 0.96f)
+        } else 0.64f
 
-        // Play non-capture sounds immediately, or fallback delayed capture sounds if scream is muted/unavailable
+        // Play non-capture sounds (rotating meme clips + classic SFX) or fallback delayed capture sounds
         when {
             !isCapture && (nextStatus == GameStatus.CHECKMATE_WHITE_WINS || nextStatus == GameStatus.CHECKMATE_BLACK_WINS) -> {
                 container.soundManager.playCaptureForPiece(null, isCheck = true, isCheckmate = true)
+                container.soundManager.playCheckmatePunchline()
                 container.soundManager.vibrate(110L, heavy = true)
             }
             !isCapture && nextStatus == GameStatus.CHECK -> {
@@ -596,20 +620,26 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
                 container.soundManager.play(SoundEvent.PAWN_PROMOTION)
                 container.soundManager.vibrate(45L)
             }
-            isCapture && !cryStarted -> {
+            isCapture && !cryResult.started -> {
                 viewModelScope.launch {
                     delay((walkDurationMs * 0.64f).toLong())
                     triggerImpactEffects()
                 }
             }
             move.isCastleKingSide || move.isCastleQueenSide -> {
-                container.soundManager.play(SoundEvent.CASTLE_MOVE)
+                if (!container.soundManager.playNextMoveReaction()) {
+                    container.soundManager.play(SoundEvent.CASTLE_MOVE)
+                }
             }
             movingPiece.type == PieceType.KNIGHT && !isCapture -> {
-                container.soundManager.play(SoundEvent.KNIGHT_MOVE, 0.8f)
+                if (!container.soundManager.playNextMoveReaction()) {
+                    container.soundManager.play(SoundEvent.KNIGHT_MOVE, 0.8f)
+                }
             }
             !isCapture -> {
-                container.soundManager.play(SoundEvent.PIECE_MOVE)
+                if (!container.soundManager.playNextMoveReaction()) {
+                    container.soundManager.play(SoundEvent.PIECE_MOVE)
+                }
                 container.soundManager.vibrate(16L)
             }
         }
@@ -617,7 +647,7 @@ class ChessViewModel(val container: AppContainer) : ViewModel() {
         // Safety fallback in case MediaPlayer callback is interrupted while paused
         if (syncRealTime) {
             viewModelScope.launch {
-                delay(SoundManager.AMMI_CRY_DURATION_MS + 600L)
+                delay(cryMs + 600L)
                 if (!cryCompleted && _match.value.lastMoveAnim?.id == animId && !_match.value.isPaused) {
                     triggerImpactEffects()
                     if (nextStatus.isGameOver) finishMatchWithStatus(nextStatus)
